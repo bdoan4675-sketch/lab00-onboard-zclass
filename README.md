@@ -288,15 +288,27 @@ Lệnh `kickoff` sẽ:
    ```
    *Kết quả kỳ vọng:* Tất cả test trong `sandbox/test_hello.py` đều **`PASSED`**!
 
-### Prompt khởi đầu chuẩn cho mỗi buổi lab
+### Start Prompt chuẩn cho buổi Onboard `lab00` (copy & dán vào lượt chat đầu tiên)
 
-Đầu mỗi buổi lab, mở Coding Agent tại thư mục gốc repo và dán prompt sau (đổi `labXX` cho đúng bài):
+Nếu bạn mở Coding Agent (hoặc bất kỳ công cụ AI / IDE nào chưa tự nhận diện `AGENTS.md` và hook ghi log), hãy sao chép nguyên văn đoạn sau và dán vào **lượt chat đầu tiên** (chỉ thay `<claude|codex|gemini|manual>` bằng công cụ bạn dùng):
 
 ```text
-Mình đang làm labXX của học phần Phân tích Dữ liệu bằng Python (Z-Store). Hãy đọc README.md và AGENTS.md của labXX, tóm tắt ngắn gọn yêu cầu đầu vào/đầu ra, rồi hỏi mình nếu có điểm chưa rõ. Chưa viết code vội; mình sẽ giao từng nhiệm vụ nhỏ sau.
+Bắt đầu buổi Onboard lab00. Trước khi viết hoặc sửa bất kỳ file nào, hãy thực hiện đúng 4 bước khởi tạo sau:
+
+1. Đọc AGENTS.md và README.md ở thư mục gốc repo; tuân thủ nguyên tắc làm từng bước nhỏ theo chỉ dẫn của mình, giải thích tên hàm/biến bằng tiếng Việt tự nhiên và không sửa sandbox/test_hello.py hay các file cấu hình hệ thống.
+2. Kiểm tra tệp .lab/current đang là lab00 (nếu chưa, chạy `uv run python tools/onboard.py init`).
+3. Kiểm tra thư mục prompts/lab00/ xem hook tự động (.agents/hooks.json, .codex/hooks.json hoặc .claude/settings.json) đã tự tạo bản ghi .jsonl cho lượt chat này chưa:
+   - Nếu hook ĐÃ tự ghi: không gọi lệnh dự phòng để tránh trùng dòng.
+   - Nếu hook CHƯA tự ghi: từ lượt này trở đi, cuối MỖI lượt có trao đổi/sửa bài hãy tự chạy lệnh ghi log dự phòng (tuyệt đối không sửa tay file .jsonl và không để dấu ngoặc kép trần bên trong chuỗi --prompt / --summary):
+     `uv run python tools/promptlog/log_prompt.py --tool <claude|codex|gemini|manual> --phase before --model "<provider> - <model_bạn_đang_dùng>" --prompt "<yêu cầu của mình bằng tiếng Việt có dấu>" --summary "<tóm tắt 1-2 dòng việc đã làm>"`
+4. Báo cáo ngắn gọn (chưa sửa code ngay): trạng thái .lab/current, trạng thái Prompt Hook (tự động hay dự phòng), và 2 hàm cần hoàn thiện trong sandbox/hello_zstore.py để mình chỉ đạo bước tiếp theo.
 ```
 
-Nhớ chạy `uv run python tools/onboard.py start labXX` trước để hook ghi log đúng bài.
+*(Nếu giữa buổi bạn thấy AI quên ghi log, chỉ cần dán câu nhắc 1 dòng:)*
+
+```text
+Kiểm tra prompts/lab00/ xem lượt vừa rồi đã có trong file .jsonl chưa; nếu hook chưa ghi, hãy chạy ngay lệnh dự phòng uv run python tools/promptlog/log_prompt.py --phase before kèm --model "<provider> - <model>", --prompt và --summary, sau đó chạy uv run python tools/onboard.py check-prompts và sync-logs (tuyệt đối không sửa tay file .jsonl).
+```
 
 ### Kiểm tra file log cục bộ & đối chiếu trên web zClass
 
