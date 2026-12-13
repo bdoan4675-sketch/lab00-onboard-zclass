@@ -30,28 +30,21 @@ echo ""
 echo "[2/5] Khởi tạo git hooks và kiểm tra 3 cấu hình Coding Agent..."
 uv run python tools/onboard.py init
 
-# Bước 3: Gắn API Key & đồng bộ git config
+# Bước 3: Gắn API Key zClass
 echo ""
-echo "[3/5] Xác thực tài khoản zClass và đồng bộ tên/email Git"
+echo "[3/5] Xác thực API Key zClass và lưu an toàn ngoài repo"
 echo "  Mở https://zclass.zorinlab.space/student/keys để tạo API Key (bắt đầu bằng zst_live_...)."
 read -r -p "Địa chỉ cổng zClass [https://zclass.zorinlab.space]: " ZCLASS_URL
 ZCLASS_URL="${ZCLASS_URL:-https://zclass.zorinlab.space}"
 
 read -r -p "Dán Personal API Key (nhấn Enter để bỏ qua): " API_KEY
 if [[ -n "${API_KEY// }" ]]; then
-  read -r -p "Phạm vi đồng bộ git user.name/email [global/local] (mặc định: global): " SCOPE_INPUT
-  GIT_SCOPE="global"
-  if [[ "${SCOPE_INPUT}" == "local" ]]; then
-    GIT_SCOPE="local"
-  fi
   uv run python tools/onboard.py auth \
     --url "${ZCLASS_URL}" \
-    --key "${API_KEY}" \
-    --sync-git \
-    --git-scope "${GIT_SCOPE}" || echo "[WARN] Bước auth chưa thành công; bạn có thể thử lại sau."
+    --key "${API_KEY}" || echo "[WARN] Bước auth chưa thành công; bạn có thể thử lại sau."
 else
   echo "[SKIP] Đã bỏ qua bước auth. Chạy lại sau bằng:"
-  echo "  uv run python tools/onboard.py auth --url ${ZCLASS_URL} --key zst_live_... --sync-git"
+  echo "  uv run python tools/onboard.py auth --url ${ZCLASS_URL} --key zst_live_..."
 fi
 
 # Bước 4: Chạy doctor & whoami
@@ -60,7 +53,7 @@ echo "[4/5] Chẩn đoán sức khỏe môi trường (doctor)..."
 uv run python tools/onboard.py doctor || true
 
 echo ""
-echo "Đối chiếu tài khoản hiện tại (whoami)..."
+echo "Kiểm tra danh tính API Key zClass đang lưu trên máy (whoami)..."
 uv run python tools/onboard.py whoami || true
 
 # Bước 5: Tùy chọn chạy kickoff

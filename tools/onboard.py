@@ -112,19 +112,6 @@ def _format_class_label(profile: dict[str, object]) -> str:
     return " / ".join(cleaned) if cleaned else "(chưa gán)"
 
 
-def _derive_git_email(profile: dict[str, object]) -> str:
-    email = str(profile.get("email") or "").strip()
-    if email:
-        return email
-    mssv = str(profile.get("mssv") or "").strip()
-    if mssv:
-        return f"{mssv}@users.noreply.github.com"
-    gh = str(profile.get("github_username") or "").strip()
-    if gh:
-        return f"{gh}@users.noreply.github.com"
-    return ""
-
-
 def _print_profile_table(profile: dict[str, object], *, needs_onboarding: bool = False) -> None:
     full_name = str(profile.get("full_name") or "").strip() or "(chưa cập nhật)"
     mssv = str(profile.get("mssv") or "").strip() or "(chưa liên kết)"
@@ -212,10 +199,11 @@ def cmd_init(args: argparse.Namespace) -> int:
         print(f"[OK] Thư mục `prompts/` sẵn sàng (hiện có {total} bản ghi hợp lệ).")
 
     print("\nBước tiếp theo:")
-    print(f"  1. Gắn API Key zClass & đồng bộ tên Git:")
-    print(f"     uv run python tools/onboard.py auth --url {sync_client.DEFAULT_ZCLASS_URL} --key zst_live_... --sync-git")
-    print("  2. Kiểm tra sức khỏe môi trường:")
+    print("  1. Gắn API Key zClass vào máy:")
+    print(f"     uv run python tools/onboard.py auth --url {sync_client.DEFAULT_ZCLASS_URL} --key zst_live_...")
+    print("  2. Kiểm tra sức khỏe môi trường & danh tính API Key:")
     print("     uv run python tools/onboard.py doctor")
+    print("     uv run python tools/onboard.py whoami")
     print("  Lưu ý cho Codex CLI: chọn Trust thư mục dự án khi Codex hỏi để bật ghi prompt log tự động.")
     return 0 if missing_hooks == 0 else 0
 
@@ -293,37 +281,16 @@ def cmd_auth(args: argparse.Namespace) -> int:
 
     print(f"[OK] Đã lưu thông tin xác thực zClass tại `{cred_path}` (key: `{sync_client.mask_api_key(api_key)}`).")
 
-    if args.sync_git:
-        if profile is None:
-            print("[WARN] Bỏ qua đồng bộ `git config` vì không có hồ sơ từ `/api/v1/me` (đang chạy `--no-verify`).")
-        else:
-            full_name = str(profile.get("full_name") or "").strip()
-            git_email = _derive_git_email(profile)
-            scope = args.git_scope
-            if full_name:
-                ok_name, err_name = _git_set(repo_root, "user.name", full_name, scope=scope)
-                if ok_name:
-                    print(f"[OK] Đã cập nhật `git config --{scope} user.name = \"{full_name}\"`.")
-                else:
-                    print(f"[WARN] Không thể cập nhật `git config --{scope} user.name`: {err_name}")
-            if git_email:
-                ok_email, err_email = _git_set(repo_root, "user.email", git_email, scope=scope)
-                if ok_email:
-                    print(f"[OK] Đã cập nhật `git config --{scope} user.email = \"{git_email}\"`.")
-                else:
-                    print(f"[WARN] Không thể cập nhật `git config --{scope} user.email`: {err_email}")
-
     return 0
 
 
 def cmd_whoami(_args: argparse.Namespace) -> int:
-    repo_root = _get_repo_root()
     creds = sync_client.load_credentials()
     if creds is None:
         print(
             "[FAIL] Chưa tìm thấy thông tin đăng nhập zClass tại `~/.zstore-lab/credentials.json`.\n"
             "  Chạy lệnh sau để gắn API Key:\n"
-            f"  uv run python tools/onboard.py auth --url {sync_client.DEFAULT_ZCLASS_URL} --key zst_live_... --sync-git",
+            f"  uv run python tools/onboard.py auth --url {sync_client.DEFAULT_ZCLASS_URL} --key zst_live_...",
             file=sys.stderr,
         )
         return 1
@@ -345,33 +312,6 @@ def cmd_whoami(_args: argparse.Namespace) -> int:
         return 1
 
     _print_profile_table(profile, needs_onboarding=needs_onboarding)
-
-    git_name = _git_get(repo_root, "user.name")
-    git_email = _git_get(repo_root, "user.email")
-    expected_name = str(profile.get("full_name") or "").strip()
-    expected_email = _derive_git_email(profile)
-
-    print("\nĐối chiếu Git config hiện tại trên máy:")
-    print(f"  - git user.name  : {git_name or '(chưa đặt)'}")
-    print(f"  - git user.email : {git_email or '(chưa đặt)'}")
-
-    mismatches: list[str] = []
-    if expected_name and git_name != expected_name:
-        mismatches.append(f"user.name khác hồ sơ zClass (kỳ vọng: `{expected_name}`)")
-    if expected_email and git_email.lower() != expected_email.lower():
-        mismatches.append(f"user.email khác hồ sơ zClass (kỳ vọng: `{expected_email}`)")
-
-    if mismatches:
-        print("[WARN] Thông tin Git trên máy đang bị lệch so với zClass:")
-        for m in mismatches:
-            print(f"  - {m}")
-        print(
-            "  Gợi ý sửa nhanh: chạy lại `uv run python tools/onboard.py auth "
-            f"--url {creds.url} --key <API_KEY> --sync-git --git-scope global`"
-        )
-    else:
-        print("[OK] Thông tin `git config` khớp hoàn toàn với hồ sơ zClass!")
-
     return 0
 
 
@@ -424,7 +364,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     else:
         add("OK", "Đường dẫn repo", path_str)
 
-    # 3. Git, user.name, user.email, core.hooksPath
+    # 3. Git & core.hooksPath
     git_path = shutil.which("git")
     if git_path:
         git_proc = _run_cmd([git_path, "--version"])
@@ -432,18 +372,6 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         add("OK", "Git", git_ver)
     else:
         add("FAIL", "Git", "Không tìm thấy lệnh `git`", "Cài Git tại https://git-scm.com/downloads rồi mở lại terminal")
-
-    git_name = _git_get(repo_root, "user.name")
-    git_email = _git_get(repo_root, "user.email")
-    if git_name and git_email:
-        add("OK", "Git identity", f"{git_name} <{git_email}>")
-    else:
-        add(
-            "WARN",
-            "Git identity",
-            f"user.name={git_name or '(trống)'}, user.email={git_email or '(trống)'}",
-            "Chạy `uv run python tools/onboard.py auth --url https://zclass.zorinlab.space --key <KEY> --sync-git`",
-        )
 
     hooks_path = _git_get(repo_root, "core.hooksPath")
     if hooks_path == ".githooks":
@@ -508,7 +436,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             "WARN",
             "zClass credentials",
             f"Chưa cấu hình ({cred_path})",
-            f"Chạy `uv run python tools/onboard.py auth --url {sync_client.DEFAULT_ZCLASS_URL} --key zst_live_... --sync-git`",
+            f"Chạy `uv run python tools/onboard.py auth --url {sync_client.DEFAULT_ZCLASS_URL} --key zst_live_...`",
         )
     else:
         add("OK", "zClass credentials", f"{creds.url} (key: {sync_client.mask_api_key(creds.api_key)})")
@@ -765,7 +693,7 @@ def cmd_sync_logs(args: argparse.Namespace) -> int:
     if creds is None:
         print(
             "[FAIL] Chưa cấu hình thông tin xác thực zClass. Chạy:\n"
-            f"  uv run python tools/onboard.py auth --url {sync_client.DEFAULT_ZCLASS_URL} --key zst_live_... --sync-git",
+            f"  uv run python tools/onboard.py auth --url {sync_client.DEFAULT_ZCLASS_URL} --key zst_live_...",
             file=sys.stderr,
         )
         return 1
@@ -829,7 +757,7 @@ def cmd_submit(args: argparse.Namespace) -> int:
     if creds is None:
         print(
             "[FAIL] Chưa cấu hình thông tin xác thực zClass. Chạy:\n"
-            f"  uv run python tools/onboard.py auth --url {sync_client.DEFAULT_ZCLASS_URL} --key zst_live_... --sync-git",
+            f"  uv run python tools/onboard.py auth --url {sync_client.DEFAULT_ZCLASS_URL} --key zst_live_...",
             file=sys.stderr,
         )
         return 1
@@ -871,7 +799,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = sub.add_parser(
         "auth",
-        help="Xác thực API Key qua GET /api/v1/me, lưu credentials.json và tùy chọn đồng bộ git config",
+        help="Xác thực API Key qua GET /api/v1/me và lưu credentials.json ngoài repo",
     )
     sp.add_argument(
         "--url",
@@ -880,25 +808,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sp.add_argument("--key", required=True, help="Personal API Key tạo từ cổng zClass (dạng zst_live_...)")
     sp.add_argument(
-        "--sync-git",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help="Tự động đồng bộ `git config user.name` & `user.email` từ hồ sơ zClass (mặc định: bật; dùng --no-sync-git để tắt)",
-    )
-    sp.add_argument(
-        "--git-scope",
-        choices=["local", "global"],
-        default="local",
-        help="Phạm vi ghi git config khi dùng --sync-git (`local` chỉ trong repo này, `global` toàn máy; mặc định: local)",
-    )
-    sp.add_argument(
         "--no-verify",
         action="store_true",
         help="Bỏ qua gọi GET /api/v1/me và chỉ lưu credentials cục bộ (chế độ offline)",
     )
     sp.set_defaults(func=cmd_auth)
 
-    sp = sub.add_parser("whoami", help="Kiểm tra hồ sơ zClass hiện tại và đối chiếu với `git config` trên máy")
+    sp = sub.add_parser("whoami", help="Kiểm tra API Key zClass đang lưu trên máy thuộc tài khoản sinh viên nào")
     sp.set_defaults(func=cmd_whoami)
 
     sp = sub.add_parser("doctor", help="Tự chẩn đoán toàn bộ môi trường Python, uv, Git, Hook, Agent CLI và zClass")

@@ -168,7 +168,7 @@
                 <span class="hero-pill">BUỔI 0 (KICK-OFF) · ZCLASS.ZORINLAB.SPACE</span>
                 <h1 class="hero-title">Onboard <span>zClass</span> &amp;<br />Coding Agent Audit</h1>
                 <p style="font-size: 14.2px; color: var(--fg-muted); max-width: 54ch;">
-                  Chào mừng bạn đến với học phần <strong>Phân tích Dữ liệu bằng Python (Z-Store 2026)</strong>. Buổi 0 giúp bạn cài đặt dứt điểm môi trường, đồng bộ danh tính Git, gắn API Key an toàn trên máy và chạy thử <strong>nhật ký prompt SHA-256</strong> để mọi buổi lab sau chạy mượt ngay từ phút đầu.
+                  Chào mừng bạn đến với học phần <strong>Phân tích Dữ liệu bằng Python (Z-Store 2026)</strong>. Buổi 0 giúp bạn cài đặt dứt điểm môi trường, gắn API Key zClass an toàn ngoài repo và chạy thử <strong>nhật ký prompt SHA-256</strong> để mọi buổi lab sau chạy mượt ngay từ phút đầu.
                 </p>
 
                 <div class="kpi-row">
@@ -182,7 +182,7 @@
                 <div class="card-title">Bạn sẽ đạt được gì sau buổi Onboard?</div>
                 <ul class="clean-list">
                   <li><strong>Tài khoản zClass sẵn sàng:</strong> đăng nhập GitHub, liên kết đúng <code>MSSV</code>, Họ tên và Lớp.</li>
-                  <li><strong>Máy cá nhân chuẩn hóa:</strong> cài <code>Git</code>, <code>uv</code> (Python 3.12), bật <code>.githooks/pre-commit</code> và đồng bộ tên tác giả Git.</li>
+                  <li><strong>Máy cá nhân chuẩn hóa:</strong> cài <code>Git</code>, <code>uv</code> (Python 3.12) và bật hook <code>.githooks/pre-commit</code> trong repo bài lab (không sửa đổi cấu hình Git cá nhân của bạn).</li>
                   <li><strong>API Key lưu an toàn ngoài repo:</strong> tại <code>~/.zstore-lab/credentials.json</code>, xác thực thật qua <code>/api/v1/me</code>.</li>
                   <li><strong>Chạy thử Coding Agent &amp; thấy log lên web:</strong> thử trên <code>sandbox/hello_zstore.py</code> và xác nhận dấu xanh <strong>Hợp lệ</strong> trên zClass.</li>
                 </ul>
@@ -211,8 +211,8 @@
               </div>
               <div class="card card-teal">
                 <span class="step-num">3</span>
-                <div class="card-title">Gắn Key &amp; Sync Git</div>
-                <p>Tạo API Key ở mục <strong>Thiết lập CLI</strong>, chạy <code>auth --key ... --sync-git</code> để lưu key và đồng bộ tên Git.</p>
+                <div class="card-title">Gắn API Key zClass</div>
+                <p>Tạo API Key ở mục <strong>Thiết lập CLI</strong>, chạy <code>auth --key ...</code> để xác thực &amp; lưu khóa an toàn ngoài repo.</p>
               </div>
               <div class="card card-teal">
                 <span class="step-num">4</span>
@@ -238,7 +238,7 @@
         <!-- SLIDE 3: BỘ LỆNH CỐT LÕI & BẢO MẬT API KEY -->
         <section class="slide" data-title="03 · Bộ lệnh cốt lõi &amp; Lưu API Key an toàn">
           <div class="kicker">03 · BỘ LỆNH &amp; BẢO MẬT</div>
-          <h2 class="slide-title">Các lệnh chuẩn &amp; Cơ chế đồng bộ tên + lưu Key ngoài repo</h2>
+          <h2 class="slide-title">Các lệnh chuẩn &amp; Cơ chế lưu API Key an toàn ngoài repo</h2>
           <p class="slide-lead">Mọi thao tác CLI chạy từ <strong>thư mục gốc repo</strong>. Trên Windows nên dùng <code>uv run python tools/onboard.py ...</code> để tránh lỗi đường dẫn có dấu cách.</p>
 
           <div class="slide-body">
@@ -247,11 +247,11 @@
                 <div><span class="c"># 1. Cài môi trường &amp; bật git hooks + gắn lab00</span></div>
                 <div><span class="p">$ </span>uv sync</div>
                 <div><span class="p">$ </span>uv run python tools/onboard.py init</div>
-                <div style="margin-top:7px;"><span class="c"># 2. Lưu API Key, xác thực /api/v1/me &amp; đồng bộ tên Git</span></div>
+                <div style="margin-top:7px;"><span class="c"># 2. Xác thực /api/v1/me &amp; lưu API Key ngoài repo</span></div>
                 <div><span class="p">$ </span>uv run python tools/onboard.py auth \</div>
                 <div>    --url https://zclass.zorinlab.space \</div>
-                <div>    --key <span class="k">&lt;API_KEY&gt;</span> --sync-git --git-scope global</div>
-                <div style="margin-top:7px;"><span class="c"># 3. Chẩn đoán toàn bộ máy &amp; đối chiếu danh tính</span></div>
+                <div>    --key <span class="k">&lt;API_KEY&gt;</span></div>
+                <div style="margin-top:7px;"><span class="c"># 3. Kiểm tra danh tính key &amp; chẩn đoán môi trường</span></div>
                 <div><span class="p">$ </span>uv run python tools/onboard.py whoami</div>
                 <div><span class="p">$ </span>uv run python tools/onboard.py doctor</div>
                 <div style="margin-top:7px;"><span class="c"># 4. Kiểm thử đường ống Prompt Log kick-off (lab00)</span></div>
@@ -260,8 +260,8 @@
 
               <div style="display:flex;flex-direction:column;gap:12px;">
                 <div class="card card-teal">
-                  <div class="card-title">Vì sao <code>--sync-git</code> quan trọng?</div>
-                  <p>Lệnh <code>auth</code> gọi thẳng <code>GET /api/v1/me</code> bằng API Key để lấy đúng <strong>Họ và tên</strong> &amp; <strong>Email</strong> từ hồ sơ zClass, rồi ghi vào <code>git config user.name / user.email</code> — tránh lỗi commit sai tên khi chấm bài.</p>
+                  <div class="card-title">Lệnh <code>whoami</code> dùng để làm gì?</div>
+                  <p>Gọi <code>GET /api/v1/me</code> bằng API Key đang lưu trên máy để hiển thị đúng <strong>Họ tên, MSSV, Lớp, GitHub</strong> đang gắn trên zClass — giúp bạn kiểm tra chắc chắn key không bị nhầm tài khoản mà <strong>không đụng vào</strong> cấu hình Git cá nhân.</p>
                 </div>
                 <div class="card card-rose">
                   <div class="card-title">Nguyên tắc vàng về API Key (<code>zst_live_...</code>)</div>

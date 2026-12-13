@@ -9,8 +9,7 @@ Chào bạn! Trước khi bước vào các buổi thực hành phân tích dữ
 
 1. Cài xong **Git**, **uv** (tự quản lý Python 3.12 gọn gàng, không xung đột máy) và **1 Coding Agent** (Claude Code, Codex CLI hoặc Gemini CLI).
 2. Liên kết tài khoản **GitHub ↔ MSSV** trên cổng **zClass** và gắn **API Key** vào máy an toàn (ngoài thư mục git).
-3. Tự động đồng bộ tên & email **Git** theo đúng hồ sơ trên zClass để mọi commit đều ghi đúng tác giả.
-4. Kiểm chứng **đường ống ghi Nhật ký Prompt (Prompt Log)** có chữ ký chống sửa tay SHA-256 chạy thông suốt từ máy bạn lên cổng zClass — giúp buổi lab chính thức đầu tiên không bị vướng lỗi kỹ thuật.
+3. Kiểm chứng **đường ống ghi Nhật ký Prompt (Prompt Log)** có chữ ký chống sửa tay SHA-256 chạy thông suốt từ máy bạn lên cổng zClass — giúp buổi lab chính thức đầu tiên không bị vướng lỗi kỹ thuật.
 
 ---
 
@@ -21,8 +20,8 @@ Bạn có thể đánh dấu từng mục khi hoàn thành:
 - [ ] **Bước 0:** Máy đã có `git`, `uv` (Python 3.12) và ít nhất 1 Coding Agent (`claude` / `codex` / `gemini`).
 - [ ] **Bước 1:** Đã đăng nhập `https://zclass.zorinlab.space` bằng GitHub và liên kết đúng **MSSV + Họ và tên + Lớp**.
 - [ ] **Bước 2:** Đã clone `onboard-zclass`, chạy `uv sync` và `uv run python tools/onboard.py init`.
-- [ ] **Bước 3:** Đã tạo Personal API Key trên zClass (`/student/keys`) và chạy `auth --sync-git` thành công.
-- [ ] **Bước 4:** Chạy `doctor` và `whoami` đều báo **`[OK]`** (không còn mục `[FAIL]`, tên Git khớp hồ sơ zClass).
+- [ ] **Bước 3:** Đã tạo Personal API Key trên zClass (`/student/keys`) và chạy `auth` thành công.
+- [ ] **Bước 4:** Chạy `doctor` và `whoami` đều báo **`[OK]`** (không còn mục `[FAIL]`, đúng tài khoản zClass của bạn).
 - [ ] **Bước 5:** Đã chạy thử `kickoff --lab lab00` (và hoàn thiện bài khởi động `sandbox/hello_zstore.py` với Coding Agent), thấy file `prompts/lab00/*.jsonl`, `check-prompts` xanh và nhìn thấy bản ghi xuất hiện trên [`zclass.zorinlab.space/student/logs`](https://zclass.zorinlab.space/student/logs).
 - [ ] **Bước 6:** (Nếu giảng viên yêu cầu) Đã push lên GitHub cá nhân và chạy `submit lab00`.
 
@@ -168,7 +167,7 @@ Lệnh `init` vừa thực hiện 4 việc:
 
 ---
 
-## Bước 3: Tạo API Key trên zClass, xác thực & đồng bộ tên Git (`auth`)
+## Bước 3: Tạo API Key trên zClass & xác thực về máy (`auth`)
 
 ### 3.1. Tạo Personal API Key trên web
 
@@ -176,31 +175,29 @@ Lệnh `init` vừa thực hiện 4 việc:
 2. Bấm **Tạo API Key mới**, đặt tên gợi nhớ (ví dụ: `Laptop-Ca-Nhan`).
 3. Sao chép chuỗi khóa vừa hiện ra (có dạng **`zst_live_...`**). Khóa này chỉ hiển thị đầy đủ một lần duy nhất lúc tạo.
 
-### 3.2. Gắn khóa về máy và đồng bộ tên/email Git
+### 3.2. Gắn API Key về máy
 
 Chạy lệnh sau (thay `zst_live_YOUR_KEY_HERE` bằng khóa bạn vừa copy):
 
 ```bash
 uv run python tools/onboard.py auth \
   --url https://zclass.zorinlab.space \
-  --key zst_live_YOUR_KEY_HERE \
-  --sync-git \
-  --git-scope global
+  --key zst_live_YOUR_KEY_HERE
 ```
 
 *(Trên Windows PowerShell, bạn có thể gõ gọn trên 1 dòng:)*
 
 ```powershell
-uv run python tools/onboard.py auth --url https://zclass.zorinlab.space --key zst_live_YOUR_KEY_HERE --sync-git --git-scope global
+uv run python tools/onboard.py auth --url https://zclass.zorinlab.space --key zst_live_YOUR_KEY_HERE
 ```
 
 **Lệnh này làm những gì?**
 - Gọi trực tiếp **`GET /api/v1/me`** với khóa của bạn để xác thực **thật** trên máy chủ zClass (nếu copy thiếu ký tự hoặc khóa đã bị thu hồi, lệnh báo ngay lỗi `HTTP 401`).
-- In ra bảng hồ sơ sinh viên của bạn (`Họ và tên`, `MSSV`, `Lớp`, `GitHub`, `Email`) để bạn đối chiếu tận mắt.
+- In ra bảng hồ sơ sinh viên của bạn (`Họ và tên`, `MSSV`, `Lớp`, `GitHub`, `Email`) để bạn xác nhận đúng tài khoản zClass.
 - Lưu khóa vào tệp riêng nằm **ngoài thư mục Git** tại:
   - Windows: `C:\Users\<TenTaiKhoan>\.zstore-lab\credentials.json`
   - macOS / Linux: `~/.zstore-lab/credentials.json` (tự đặt quyền chỉ chủ sở hữu đọc `chmod 600`)
-- Nhờ cờ `--sync-git --git-scope global`, lệnh tự động cài `git config --global user.name` và `git config --global user.email` khớp với hồ sơ zClass cho toàn máy (nếu bạn chỉ muốn áp dụng riêng trong thư mục repo này, đổi sang `--git-scope local`).
+- Hoàn toàn **không thay đổi `git config`** trên máy bạn — các dự án Git cá nhân khác trên máy được giữ nguyên 100%.
 
 *Kết quả kỳ vọng:*
 
@@ -214,8 +211,6 @@ uv run python tools/onboard.py auth --url https://zclass.zorinlab.space --key zs
 | Email      | an.nv@due.edu.vn                                 |
 +------------+--------------------------------------------------+
 [OK] Đã lưu thông tin xác thực zClass tại `C:\Users\An\.zstore-lab\credentials.json` (key: `zst_live_a1b2c3d...`).
-[OK] Đã cập nhật `git config --global user.name = "Nguyễn Văn An"`.
-[OK] Đã cập nhật `git config --global user.email = "an.nv@due.edu.vn"`.
 ```
 
 > **Nguyên tắc bảo mật bắt buộc:** Tuyệt đối **không bao giờ** dán chuỗi `zst_live_...` vào code, README, file ghi chú hay commit lên GitHub. Hệ thống đã cất sẵn khóa ở `~/.zstore-lab/credentials.json` nằm hoàn toàn bên ngoài git, đồng thời hook ghi prompt cũng có 2 lớp tự động che chuỗi bí mật nếu bạn lỡ gõ nhầm vào chat.
@@ -239,7 +234,6 @@ uv run python tools/onboard.py whoami
 [OK  ] uv                   | uv 0.x.x (...)
 [OK  ] Đường dẫn repo       | C:\zstore\onboard-zclass
 [OK  ] Git                  | git version 2.4x.x
-[OK  ] Git identity         | Nguyễn Văn An <an.nv@due.edu.vn>
 [OK  ] Git hooksPath        | .githooks
 [OK  ] Hook configs (3)     | .claude/settings.json, .codex/hooks.json, .gemini/settings.json
 [OK  ] Coding Agent CLI     | claude (x.y.z)
@@ -249,12 +243,12 @@ uv run python tools/onboard.py whoami
 [OK  ] .lab/current         | Đang trỏ bài `lab00`
 [OK  ] Prompt log hash      | 0 dòng hợp lệ, không có hàng đợi pending
 
-Tổng kết: 13 OK | 0 WARN | 0 FAIL
+Tổng kết: 12 OK | 0 WARN | 0 FAIL
 ```
 
 Nếu có bất kỳ dòng nào báo `[WARN]` hoặc `[FAIL]`, lệnh `doctor` sẽ in kèm ngay dòng **`-> Gợi ý sửa:`** bên dưới. Bạn làm theo đúng gợi ý đó rồi chạy lại `doctor` đến khi không còn `[FAIL]`.
 
-Lệnh `whoami` cũng đối chiếu thêm xem `git user.name` và `git user.email` trên máy bạn có đang khớp với hồ sơ zClass hay không, tránh tình huống commit bằng tên máy cũ hoặc email lạ.
+Lệnh `whoami` giúp bạn kiểm tra nhanh API Key zClass đang lưu trong máy (`~/.zstore-lab/credentials.json`) thuộc về tài khoản sinh viên nào — đặc biệt hữu ích khi bạn dùng máy phòng lab hoặc kiểm tra lại khóa trước khi đẩy nhật ký prompt.
 
 ---
 
@@ -361,8 +355,8 @@ Xem đầy đủ **12 tình huống xử lý sự cố chi tiết** tại **[TRO
 | Lệnh | Tác dụng |
 |---|---|
 | `uv run python tools/onboard.py init` | Kích hoạt `.githooks`, kiểm tra 3 hook Coding Agent, đặt `.lab/current = lab00` |
-| `uv run python tools/onboard.py auth --url ... --key ... --sync-git` | Xác thực API Key qua `/api/v1/me`, lưu `~/.zstore-lab/credentials.json` & đồng bộ tên/email Git |
-| `uv run python tools/onboard.py whoami` | Xem hồ sơ zClass hiện tại & đối chiếu với `git config` trên máy |
+| `uv run python tools/onboard.py auth --url ... --key ...` | Xác thực API Key qua `/api/v1/me` và lưu an toàn vào `~/.zstore-lab/credentials.json` |
+| `uv run python tools/onboard.py whoami` | Kiểm tra API Key zClass đang lưu trên máy thuộc tài khoản sinh viên nào |
 | `uv run python tools/onboard.py doctor` | Tự chẩn đoán 7 nhóm cấu hình môi trường (`[OK]/[WARN]/[FAIL]` + lệnh sửa) |
 | `uv run python tools/onboard.py kickoff --lab lab00 --accept` | Chạy kiểm chứng đường ống ghi & đồng bộ prompt log từ đầu tới cuối |
 | `uv run python tools/onboard.py start <ma_lab>` | Đổi bài lab đang làm (ví dụ `lab00`, `lab01`) |

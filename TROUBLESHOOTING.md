@@ -109,28 +109,27 @@ $env:PYTHONUTF8 = "1"
 
 ---
 
-## 5. `git push` báo lỗi xác thực hoặc sai tên tác giả commit
+## 5. `git commit` / `git push` báo lỗi xác thực GitHub
 
 ### Triệu chứng
-- `Author identity unknown — Please tell me who you are` khi `git commit`.
-- Hoặc trên GitHub lịch sử commit hiện tên lạ (như `Administrator`, `User`, máy tính mượn) không khớp hồ sơ sinh viên.
+- `Author identity unknown — Please tell me who you are` khi lần đầu chạy `git commit` trên máy mới cài Git.
 - Hoặc `git push` báo `remote: Support for password authentication was removed` / `Permission denied`.
 
 ### Nguyên nhân
-1. Chưa cấu hình `git config user.name` và `git config user.email` khớp với hồ sơ zClass.
+1. Máy mới cài Git chưa từng đặt `user.name` và `user.email` cho Git (lệnh `onboard.py auth` chỉ lưu API Key zClass và không tự ý thay đổi cấu hình Git cá nhân của bạn).
 2. GitHub không còn cho dùng mật khẩu tài khoản khi push qua HTTPS mà cần đăng nhập qua **Git Credential Manager** (trình duyệt) hoặc **Personal Access Token / SSH key**.
 
 ### Cách sửa
-1. **Đồng bộ ngay tên & email Git chuẩn từ hồ sơ zClass:**
+1. **Nếu máy mới chưa từng cấu hình Git** (gặp `Author identity unknown`), tự đặt tên & email GitHub của chính bạn (chỉ cần chạy nếu Git báo lỗi khi commit):
    ```bash
-   uv run python tools/onboard.py auth --url https://zclass.zorinlab.space --key zst_live_... --sync-git --git-scope global
-   uv run python tools/onboard.py whoami
+   git config --global user.name "Ten GitHub Cua Ban"
+   git config --global user.email "email-github-cua-ban@example.com"
    ```
-   Kiểm tra dòng cuối của `whoami` báo: `[OK] Thông tin git config khớp hoàn toàn với hồ sơ zClass!`.
 2. **Xác thực khi `git push`:**
    - Trên Windows: Git for Windows đi kèm **Git Credential Manager**. Khi `git push`, chọn **Sign in with your browser** rồi đăng nhập đúng tài khoản GitHub đã liên kết với zClass.
    - Nếu máy lưu nhầm tài khoản GitHub cũ của người khác: mở *Windows Credential Manager → Windows Credentials → xóa mục `git:https://github.com`* rồi `git push` lại để đăng nhập tài khoản của bạn.
    - Trên macOS / Linux: có thể dùng GitHub CLI (`gh auth login`) hoặc cấu hình SSH key theo hướng dẫn của GitHub.
+3. **Kiểm tra tài khoản zClass đang gắn trên máy:** chạy `uv run python tools/onboard.py whoami` để xem API Key hiện tại đang thuộc về MSSV / tài khoản nào.
 
 ---
 
@@ -200,7 +199,7 @@ Vì lý do bảo mật, Codex CLI chỉ chạy file hook cục bộ `.codex/hook
 2. Mở [`https://zclass.zorinlab.space/student/keys`](https://zclass.zorinlab.space/student/keys), tạo một API Key mới.
 3. Chạy lại lệnh `auth`:
    ```bash
-   uv run python tools/onboard.py auth --url https://zclass.zorinlab.space --key zst_live_KHOA_MOI --sync-git
+   uv run python tools/onboard.py auth --url https://zclass.zorinlab.space --key zst_live_KHOA_MOI
    ```
 
 ---

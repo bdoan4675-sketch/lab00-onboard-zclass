@@ -3,7 +3,7 @@
 .SYNOPSIS
     Trợ lý thiết lập buổi Onboard & Kick-off Z-Store Lab trên Windows PowerShell.
 .DESCRIPTION
-    Chạy tuần tự: kiểm tra `uv` -> `uv sync` -> `init` -> nhập API Key & `auth --sync-git`
+    Chạy tuần tự: kiểm tra `uv` -> `uv sync` -> `init` -> nhập API Key & `auth`
     -> `doctor` & `whoami` -> tùy chọn chạy `kickoff --lab lab00 --accept`.
 #>
 
@@ -45,8 +45,8 @@ Write-Host "`n[2/5] Khởi tạo git hooks và kiểm tra 3 cấu hình Coding A
 uv run python tools/onboard.py init
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-# Bước 3: Gắn API Key & đồng bộ git config
-Write-Host "`n[3/5] Xác thực tài khoản zClass và đồng bộ tên/email Git" -ForegroundColor Green
+# Bước 3: Gắn API Key zClass
+Write-Host "`n[3/5] Xác thực API Key zClass và lưu an toàn ngoài repo" -ForegroundColor Green
 Write-Host "  Mở https://zclass.zorinlab.space/student/keys để tạo API Key (bắt đầu bằng zst_live_...)."
 $ZClassUrl = Read-Host "Địa chỉ cổng zClass (nhấn Enter để dùng mặc định https://zclass.zorinlab.space)"
 if ([string]::IsNullOrWhiteSpace($ZClassUrl)) {
@@ -55,23 +55,20 @@ if ([string]::IsNullOrWhiteSpace($ZClassUrl)) {
 
 $ApiKey = Read-Host "Dán Personal API Key (bỏ trống nếu muốn bỏ qua bước này)"
 if (-not [string]::IsNullOrWhiteSpace($ApiKey)) {
-    $ScopeInput = Read-Host "Phạm vi đồng bộ git user.name/email? [global/local] (mặc định: global)"
-    $GitScope = if ($ScopeInput -eq "local") { "local" } else { "global" }
-
-    uv run python tools/onboard.py auth --url $ZClassUrl --key $ApiKey.Trim() --sync-git --git-scope $GitScope
+    uv run python tools/onboard.py auth --url $ZClassUrl --key $ApiKey.Trim()
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[WARN] Bước auth chưa thành công. Bạn có thể kiểm tra lại key và chạy lại sau." -ForegroundColor Yellow
     }
 } else {
     Write-Host "[SKIP] Đã bỏ qua bước auth. Chạy lại sau bằng:" -ForegroundColor Yellow
-    Write-Host "  uv run python tools/onboard.py auth --url $ZClassUrl --key zst_live_... --sync-git"
+    Write-Host "  uv run python tools/onboard.py auth --url $ZClassUrl --key zst_live_..."
 }
 
 # Bước 4: Chạy doctor & whoami
 Write-Host "`n[4/5] Chẩn đoán sức khỏe môi trường (doctor)..." -ForegroundColor Green
 uv run python tools/onboard.py doctor
 
-Write-Host "`nĐối chiếu tài khoản hiện tại (whoami)..." -ForegroundColor Green
+Write-Host "`nKiểm tra danh tính API Key zClass đang lưu trên máy (whoami)..." -ForegroundColor Green
 uv run python tools/onboard.py whoami
 
 # Bước 5: Tùy chọn chạy kickoff

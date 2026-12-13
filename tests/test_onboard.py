@@ -226,7 +226,7 @@ def test_init_sets_lab00_and_git_hooks(
     assert ".gemini/settings.json" in out
 
 
-def test_auth_verifies_me_saves_credentials_and_syncs_local_git(
+def test_auth_verifies_me_saves_credentials_without_touching_git_config(
     isolated_repo: tuple[Path, Path],
     mock_zclass: tuple[MockZClassState, str],
     capsys: pytest.CaptureFixture[str],
@@ -234,9 +234,7 @@ def test_auth_verifies_me_saves_credentials_and_syncs_local_git(
     repo, cred_path = isolated_repo
     state, base_url = mock_zclass
 
-    rc = onboard.main(
-        ["auth", "--url", base_url, "--key", VALID_API_KEY, "--sync-git", "--git-scope", "local"]
-    )
+    rc = onboard.main(["auth", "--url", base_url, "--key", VALID_API_KEY])
     captured = capsys.readouterr()
 
     assert rc == 0
@@ -250,25 +248,9 @@ def test_auth_verifies_me_saves_credentials_and_syncs_local_git(
     assert "221121514201" in captured.out
     assert "49K21.1" in captured.out
 
-    # Đảm bảo git config --local đã đồng bộ chính xác từ zClass
-    assert _git_local(repo, "user.name") == "Nguyễn Văn An"
-    assert _git_local(repo, "user.email") == "an.nguyen@due.edu.vn"
-
-
-def test_auth_email_fallback_when_profile_email_missing(
-    isolated_repo: tuple[Path, Path],
-    mock_zclass: tuple[MockZClassState, str],
-) -> None:
-    repo, _ = isolated_repo
-    state, base_url = mock_zclass
-    state.user_profile["email"] = ""
-
-    rc = onboard.main(
-        ["auth", "--url", base_url, "--key", VALID_API_KEY, "--sync-git", "--git-scope", "local"]
-    )
-    assert rc == 0
-    assert _git_local(repo, "user.name") == "Nguyễn Văn An"
-    assert _git_local(repo, "user.email") == "221121514201@users.noreply.github.com"
+    # Đảm bảo auth KHÔNG ghi đè git config user.name / user.email
+    assert _git_local(repo, "user.name") == ""
+    assert _git_local(repo, "user.email") == ""
 
 
 def test_auth_rejects_invalid_key_401_and_does_not_write_creds(
@@ -292,40 +274,28 @@ def test_whoami_and_doctor_run_cleanly_with_utf8(
     mock_zclass: tuple[MockZClassState, str],
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    repo, _ = isolated_repo
     _, base_url = mock_zclass
 
     assert onboard.main(["init"]) == 0
-    assert (
-        onboard.main(
-            ["auth", "--url", base_url, "--key", VALID_API_KEY, "--sync-git", "--git-scope", "local"]
-        )
-        == 0
-    )
+    assert onboard.main(["auth", "--url", base_url, "--key", VALID_API_KEY]) == 0
     capsys.readouterr()
 
-    # whoami khi git config khớp hoàn toàn
+    # whoami hiển thị danh tính API Key trên zClass mà không đối chiếu git config
     rc_who = onboard.main(["whoami"])
     out_who = capsys.readouterr().out
     assert rc_who == 0
     assert "Nguyễn Văn An" in out_who
-    assert "khớp hoàn toàn" in out_who
+    assert "221121514201" in out_who
+    assert "nguyenvanan-due" in out_who
+    assert "git user.name" not in out_who
 
-    # whoami phát hiện lệch tên git
-    subprocess.run(["git", "config", "--local", "user.name", "Wrong Name"], cwd=str(repo), check=True)
-    rc_who_mismatch = onboard.main(["whoami"])
-    out_mismatch = capsys.readouterr().out
-    assert rc_who_mismatch == 0
-    assert "[WARN]" in out_mismatch
-    assert "user.name khác hồ sơ zClass" in out_mismatch
-
-    # Khôi phục tên đúng rồi chạy doctor
-    subprocess.run(["git", "config", "--local", "user.name", "Nguyễn Văn An"], cwd=str(repo), check=True)
+    # doctor chạy sạch với 0 FAIL mà không cần git user.name/user.email
     rc_doc = onboard.main(["doctor"])
     out_doc = capsys.readouterr().out
     assert rc_doc == 0
     assert "Z-STORE ONBOARD DOCTOR" in out_doc
     assert "0 FAIL" in out_doc
+    assert "Git identity" not in out_doc
     assert "zClass /health" in out_doc
     assert "zClass /me" in out_doc
 
