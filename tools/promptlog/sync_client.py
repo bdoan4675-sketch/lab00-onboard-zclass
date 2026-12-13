@@ -17,11 +17,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 DEFAULT_ZCLASS_URL = "https://zclass.zorinlab.space"
-DEFAULT_TIMEOUT_SECONDS = 2.0
+DEFAULT_TIMEOUT_SECONDS = 5.0
 CLI_TIMEOUT_SECONDS = 10.0
 MAX_BATCH_SIZE = 50
-PERMANENT_REJECT_STATUSES = frozenset({400, 403, 404, 409})
-TEMPORARY_RETRY_STATUSES = frozenset({401, 429})
+PERMANENT_REJECT_STATUSES = frozenset({400, 409})
+TEMPORARY_RETRY_STATUSES = frozenset({401, 403, 404, 429})
 
 PROMPT_ENTRY_FIELDS: tuple[str, ...] = (
     "ts",
@@ -408,6 +408,57 @@ def _is_permanent_rejection(status: int | None) -> bool:
 
 def _is_temporary_failure(status: int | None) -> bool:
     return status is None or status >= 500 or status in TEMPORARY_RETRY_STATUSES
+
+
+def collect_backfill_entries(repo_root: Path) -> list[dict[str, str]]:
+    """Đọc mọi bản ghi trong prompts/<lab>/*.jsonl theo thứ tự lab rồi tên file."""
+    prompts_dir = repo_root / "prompts"
+    entries: list[dict[str, str]] = []
+    if not prompts_dir.is_dir():
+        return entries
+    for jsonl in sorted(prompts_dir.rglob("*.jsonl")):
+        for raw in jsonl.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not raw.strip():
+                continue
+            try:
+                obj = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(obj, dict) and obj.get("hash"):
+                entries.append(sanitize_entry(obj))
+    return entries
+
+
+def backfill_logs(
+    repo_root: Path,
+    creds: Credentials,
+    *,
+    batch_size: int = MAX_BATCH_SIZE,
+    timeout: float = CLI_TIMEOUT_SECONDS,
+) -> SyncSummary:
+    """Đẩy bù toàn bộ prompts/*.jsonl (server idempotent: ON CONFLICT DO NOTHING)."""
+    if batch_size < 1 or batch_size > MAX_BATCH_SIZE:
+        raise ValueError(f"batch_size phải nằm trong [1, {MAX_BATCH_SIZE}]")
+    entries = collect_backfill_entries(repo_root)
+    summary = SyncSummary(ok=True, total_entries=len(entries))
+    idx = 0
+    while idx < len(entries):
+        chunk = entries[idx : idx + batch_size]
+        res = push_log_batch(creds, chunk, timeout=timeout)
+        if not res.ok:
+            summary.ok = False
+            tag = f"HTTP {res.status}" if res.status is not None else "Lỗi mạng"
+            summary.errors.append(f"Backfill dừng tại dòng {idx + 1} ({tag}): {res.error_message}")
+            summary.remaining_entries = len(entries) - idx
+            return summary
+        summary.batches_sent += 1
+        summary.synced_entries += len(chunk)
+        if isinstance(res.body, dict):
+            summary.accepted += int(res.body.get("accepted") or 0)
+            summary.duplicates += int(res.body.get("duplicates") or 0)
+            summary.flagged += int(res.body.get("flagged") or 0)
+        idx += len(chunk)
+    return summary
 
 
 def sync_pending_logs(

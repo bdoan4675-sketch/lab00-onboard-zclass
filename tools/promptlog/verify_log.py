@@ -10,8 +10,11 @@ import sys
 from pathlib import Path
 
 
+HASHED_FIELDS = ("lab", "model", "prev_hash", "prompt", "session_id", "tool", "ts")
+
+
 def _compute_hash(record: dict[str, object]) -> str:
-    body = {k: v for k, v in record.items() if k != "hash"}
+    body = {k: record[k] for k in HASHED_FIELDS if k in record}
     canonical = json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 

@@ -124,11 +124,13 @@ def _detect_model(
 ) -> str:
     raw_model = (cli_model or "").strip()
     if not raw_model:
-        for key in ("model", "model_name", "agent_model", "modelId"):
+        for key in ("model", "model_name", "agent_model", "modelId", "modelName"):
             val = str(payload.get(key) or "").strip()
             if val:
                 raw_model = val
                 break
+        if raw_model.lower() == "auto":
+            raw_model = "google - antigravity-auto"
     if not raw_model:
         for env_key in (
             "AGENT_MODEL",
@@ -202,7 +204,7 @@ def _extract_assistant_response(payload: dict[str, object]) -> str:
         if isinstance(val, str) and val.strip():
             return val.strip()
 
-    transcript_raw = str(payload.get("transcript_path") or "").strip()
+    transcript_raw = str(payload.get("transcript_path") or payload.get("transcriptPath") or "").strip()
     if transcript_raw:
         transcript_path = Path(transcript_raw)
         if transcript_path.is_file():
@@ -212,17 +214,20 @@ def _extract_assistant_response(payload: dict[str, object]) -> str:
                 ):
                     if not raw_line.strip():
                         continue
-                    obj = json.loads(raw_line)
+                    try:
+                        obj = json.loads(raw_line)
+                    except json.JSONDecodeError:
+                        continue
                     if not isinstance(obj, dict):
                         continue
-                    role = obj.get("role") or (
+                    role = obj.get("role") or obj.get("type") or obj.get("source") or (
                         obj.get("message", {}).get("role")
                         if isinstance(obj.get("message"), dict)
                         else None
                     )
-                    if role != "assistant":
+                    if str(role).lower() not in {"assistant", "model", "agent", "planner_response"}:
                         continue
-                    content = obj.get("content") or (
+                    content = obj.get("content") or obj.get("text") or obj.get("response") or (
                         obj.get("message", {}).get("content")
                         if isinstance(obj.get("message"), dict)
                         else None
@@ -238,7 +243,7 @@ def _extract_assistant_response(payload: dict[str, object]) -> str:
                         joined = "\n".join(p for p in parts if p.strip()).strip()
                         if joined:
                             return joined
-            except (OSError, json.JSONDecodeError):
+            except Exception:
                 pass
     return ""
 
@@ -311,18 +316,25 @@ def _render_markdown(lab_prompts_dir: Path) -> None:
 
 
 def _sync_remote(repo_root: Path, record: dict[str, object]) -> None:
-    """Đẩy log lên zClass theo kiểu offline-first; nếu lỗi mạng/5xx thì xếp hàng pending."""
+    """Đẩy log lên zClass offline-first, giữ thứ tự FIFO và không làm rơi bản ghi."""
     if _should_skip_sync():
         return
     creds = sync_client.load_credentials()
     if creds is None:
+        sync_client.enqueue_pending(repo_root, record)
+        return
+
+    pending = sync_client.pending_sync_path(repo_root)
+    if pending.is_file() and pending.stat().st_size > 0:
+        sync_client.enqueue_pending(repo_root, record)
+        sync_client.sync_pending_logs(repo_root, creds, timeout=sync_client.DEFAULT_TIMEOUT_SECONDS)
         return
 
     res = sync_client.push_log_entry(creds, record, timeout=sync_client.DEFAULT_TIMEOUT_SECONDS)
     if res.ok:
         return
 
-    if res.retryable:
+    if res.status not in sync_client.PERMANENT_REJECT_STATUSES:
         sync_client.enqueue_pending(repo_root, record)
         print(
             f"[promptlog sync queued] Chưa đẩy được lên zClass ({res.error_message}); đã lưu vào .lab/pending_sync.jsonl",
@@ -371,8 +383,19 @@ def main() -> int:
             payload.get("prompt")
             or payload.get("user_prompt")
             or payload.get("input")
+            or payload.get("lastUserInput")
             or ""
         )
+        if args.phase == "before" and (
+            payload.get("hookEventName") == "PreInvocation" or "invocationNum" in payload
+        ):
+            try:
+                inv = int(payload.get("invocationNum", 0) or 0)
+            except (TypeError, ValueError):
+                inv = 0
+            if inv > 0:
+                sys.stdout.write("{}\n")
+                return 0
 
     if args.phase == "after":
         try:
@@ -421,7 +444,9 @@ def main() -> int:
     if prompt_text:
         try:
             repo_root = _find_repo_root()
-            lab_id = args.lab or _detect_lab(repo_root, str(payload.get("cwd") or ""))
+            ws = payload.get("workspacePaths")
+            cwd_val = str(payload.get("cwd") or (ws[0] if isinstance(ws, list) and ws else "") or "")
+            lab_id = args.lab or _detect_lab(repo_root, cwd_val)
             now = dt.datetime.now(dt.timezone.utc).astimezone()
             day_str = now.strftime("%Y-%m-%d")
 
@@ -434,7 +459,7 @@ def main() -> int:
                 "ts": now.isoformat(timespec="seconds"),
                 "tool": args.tool,
                 "model": _detect_model(payload, args.tool, args.model, args.provider),
-                "session_id": str(payload.get("session_id") or ""),
+                "session_id": str(payload.get("session_id") or payload.get("conversationId") or ""),
                 "lab": lab_id,
                 "prompt": _redact(prompt_text),
                 "prev_hash": prev_hash,

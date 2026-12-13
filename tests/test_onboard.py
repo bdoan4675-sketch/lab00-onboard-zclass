@@ -45,6 +45,7 @@ class MockZClassState:
         self.posted_logs: list[dict[str, Any]] = []
         self.patched_summaries: list[dict[str, Any]] = []
         self.accepted_labs: list[str] = []
+        self.logs_status: int = 200
 
 
 def _start_mock_server(state: MockZClassState) -> tuple[ThreadingHTTPServer, str]:
@@ -127,6 +128,9 @@ def _start_mock_server(state: MockZClassState) -> tuple[ThreadingHTTPServer, str
                 return
 
             if self.path == "/api/v1/logs":
+                if state.logs_status != 200:
+                    self._send_json(state.logs_status, {"error": {"code": "X", "message": "reject"}})
+                    return
                 entries = body.get("entries") if "entries" in body else [body]
                 state.posted_logs.extend(entries)
                 self._send_json(200, {"accepted": len(entries), "duplicates": 0, "flagged": 0})
@@ -165,7 +169,7 @@ def isolated_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path
     for rel in (
         ".claude/settings.json",
         ".codex/hooks.json",
-        ".gemini/settings.json",
+        ".agents/hooks.json",
         ".githooks/pre-commit",
         "AGENTS.md",
         "tools/promptlog/log_prompt.py",
@@ -223,7 +227,7 @@ def test_init_sets_lab00_and_git_hooks(
     assert _git_local(repo, "core.hooksPath") == ".githooks"
     assert ".claude/settings.json" in out
     assert ".codex/hooks.json" in out
-    assert ".gemini/settings.json" in out
+    assert ".agents/hooks.json" in out
 
 
 def test_auth_verifies_me_saves_credentials_without_touching_git_config(
@@ -402,3 +406,147 @@ def test_sandbox_starter_and_alias_structure() -> None:
     if studentignore.is_file():
         lines = [ln.strip() for ln in studentignore.read_text(encoding="utf-8").splitlines()]
         assert "onboard-zclass/" in lines
+
+
+LOG_SCRIPT = "tools/promptlog/log_prompt.py"
+
+
+def _run_hook(repo: Path, args: list[str], payload: dict[str, Any] | None, extra_env: dict[str, str] | None = None):
+    env = dict(os.environ)
+    env["PYTHONUTF8"] = "1"
+    env["ONBOARD_REPO_ROOT"] = str(repo)
+    env.pop("ZCLASS_SKIP_SYNC", None)
+    env.update(extra_env or {})
+    return subprocess.run(
+        [sys.executable, str(repo / LOG_SCRIPT), *args],
+        input=json.dumps(payload or {}, ensure_ascii=False),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+        cwd=str(repo),
+    )
+
+
+def _all_records(repo: Path) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for f in sorted((repo / "prompts").rglob("*.jsonl")):
+        out += [json.loads(ln) for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    return out
+
+
+def test_agents_hooks_json_schema() -> None:
+    cfg = json.loads((ONBOARD_ROOT / ".agents" / "hooks.json").read_text(encoding="utf-8"))
+    hook = cfg["zstore-prompt-logger"]
+    pre = hook["PreInvocation"][0]
+    stop = hook["Stop"][0]
+    assert pre["command"] == "python ../tools/promptlog/log_prompt.py --tool gemini --phase before"
+    assert stop["command"] == "python ../tools/promptlog/log_prompt.py --tool gemini --phase after"
+    assert not (ONBOARD_ROOT / ".gemini").exists()
+    assert ".agents/hooks.json" in onboard.HOOK_CONFIG_FILES
+
+
+def test_pre_invocation_logs_only_first_invocation(isolated_repo: tuple[Path, Path]) -> None:
+    repo, _ = isolated_repo
+    env = {"ZCLASS_SKIP_SYNC": "1"}
+    base = {
+        "hookEventName": "PreInvocation",
+        "conversationId": "conv-123",
+        "modelName": "auto",
+        "workspacePaths": [str(repo)],
+        "lastUserInput": "Xin chào Z-Store",
+    }
+    r0 = _run_hook(repo, ["--tool", "gemini", "--phase", "before"], {**base, "invocationNum": 0}, env)
+    r1 = _run_hook(repo, ["--tool", "gemini", "--phase", "before"], {**base, "invocationNum": 1}, env)
+    assert r0.stdout == "{}\n" and r1.stdout == "{}\n"
+    recs = _all_records(repo)
+    assert len(recs) == 1
+    assert recs[0]["prompt"] == "Xin chào Z-Store"
+    assert recs[0]["session_id"] == "conv-123"
+    assert recs[0]["model"] == "google - antigravity-auto"
+    assert verify_prompts_dir(repo / "prompts") == []
+
+
+def test_stop_camelcase_transcript_path_adds_summary(isolated_repo: tuple[Path, Path]) -> None:
+    repo, _ = isolated_repo
+    env = {"ZCLASS_SKIP_SYNC": "1"}
+    _run_hook(
+        repo,
+        ["--tool", "gemini", "--phase", "before"],
+        {"hookEventName": "PreInvocation", "invocationNum": 0, "lastUserInput": "2+2?"},
+        env,
+    )
+    tr = repo / "transcript.jsonl"
+    tr.write_text(
+        "not json\n"
+        + json.dumps({"role": "user", "content": "2+2?"})
+        + "\n"
+        + json.dumps({"role": "assistant", "content": "2 + 2 = 4."})
+        + "\n",
+        encoding="utf-8",
+    )
+    r = _run_hook(
+        repo,
+        ["--tool", "gemini", "--phase", "after"],
+        {"hookEventName": "Stop", "transcriptPath": str(tr)},
+        env,
+    )
+    assert r.stdout == "{}\n"
+    summaries = json.loads(next((repo / "prompts").rglob("_summaries.json")).read_text(encoding="utf-8"))
+    assert list(summaries.values()) == ["2 + 2 = 4."]
+    assert verify_prompts_dir(repo / "prompts") == []
+
+
+def test_phase_before_with_summary_passes_verify(isolated_repo: tuple[Path, Path]) -> None:
+    repo, _ = isolated_repo
+    r = _run_hook(
+        repo,
+        ["--tool", "gemini", "--phase", "before", "--prompt", "Chào", "--summary", "Đã chào lại"],
+        None,
+        {"ZCLASS_SKIP_SYNC": "1"},
+    )
+    assert r.returncode == 0
+    recs = _all_records(repo)
+    assert recs[0]["response_summary"] == "Đã chào lại"
+    assert verify_prompts_dir(repo / "prompts") == []
+
+
+def test_fifo_pending_queue_when_first_gets_403(
+    isolated_repo: tuple[Path, Path], mock_zclass: tuple[MockZClassState, str]
+) -> None:
+    repo, _ = isolated_repo
+    state, base_url = mock_zclass
+    sync_client.save_credentials(base_url, VALID_API_KEY)
+    hook = ["--tool", "gemini", "--phase", "before"]
+
+    state.logs_status = 403
+    _run_hook(repo, hook, {"prompt": "prompt một"})
+    pending = sync_client.pending_sync_path(repo)
+    assert pending.is_file()
+    assert len(pending.read_text(encoding="utf-8").splitlines()) == 1
+    assert not (repo / ".lab" / "rejected_sync.jsonl").exists()
+
+    state.logs_status = 200
+    _run_hook(repo, hook, {"prompt": "prompt hai"})
+    recs = _all_records(repo)
+    assert [e["hash"] for e in state.posted_logs] == [r["hash"] for r in recs]
+    assert not pending.exists()
+
+
+def test_missing_credentials_still_queues_genesis(isolated_repo: tuple[Path, Path]) -> None:
+    repo, _ = isolated_repo
+    _run_hook(repo, ["--tool", "gemini", "--phase", "before"], {"prompt": "chưa auth"})
+    lines = sync_client.pending_sync_path(repo).read_text(encoding="utf-8").splitlines()
+    assert json.loads(lines[0])["prev_hash"] == "GENESIS"
+
+
+def test_backfill_pushes_prompts_in_order(
+    isolated_repo: tuple[Path, Path], mock_zclass: tuple[MockZClassState, str]
+) -> None:
+    repo, _ = isolated_repo
+    state, base_url = mock_zclass
+    for t in ("một", "hai"):
+        _run_hook(repo, ["--tool", "gemini", "--phase", "before"], {"prompt": t}, {"ZCLASS_SKIP_SYNC": "1"})
+    sync_client.save_credentials(base_url, VALID_API_KEY)
+    assert onboard.main(["sync-logs", "--backfill"]) == 0
+    assert [e["hash"] for e in state.posted_logs] == [r["hash"] for r in _all_records(repo)]

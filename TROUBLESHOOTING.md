@@ -152,10 +152,10 @@ Vì lý do bảo mật, Codex CLI chỉ chạy file hook cục bộ `.codex/hook
 
 ---
 
-## 7. Claude Code / Gemini CLI chưa kích hoạt hook tự động
+## 7. Claude Code / Antigravity (App & `agy`) chưa kích hoạt hook tự động
 
 ### Triệu chứng
-- Đã làm việc với Claude Code, Gemini CLI hoặc mở qua một tiện ích IDE khác, nhưng kiểm tra `prompts/lab00/` chưa có file `*_claude.jsonl` / `*_gemini.jsonl`.
+- Đã làm việc với Claude Code, Antigravity App / `agy` hoặc mở qua một tiện ích IDE khác, nhưng kiểm tra `prompts/lab00/` chưa có file `*_claude.jsonl` / `*_gemini.jsonl` (đuôi `gemini` là nhãn log nội bộ của Antigravity; hook nằm ở `.agents/hooks.json`, sự kiện `PreInvocation`/`Stop`).
 
 ### Nguyên nhân
 - Mở agent sai thư mục gốc (không đứng ở `onboard-zclass/`), hoặc trên máy lệnh `python` không nằm trên PATH (chỉ có `python3` hoặc chỉ có trong `uv`), hoặc phiên bản IDE/client đang dùng chưa bắn sự kiện hook.
@@ -172,7 +172,7 @@ Vì lý do bảo mật, Codex CLI chỉ chạy file hook cục bộ `.codex/hook
      --prompt "Hoàn thiện 2 hàm trong sandbox/hello_zstore.py và chạy pytest kiểm tra" \
      --summary "Đã cài đặt format_student_badge và extract_last_digit_seed; pytest sandbox/ đạt 100%"
    ```
-   *(Thay `--tool` thành `claude` / `codex` / `gemini` và `--model` thành đúng model bạn dùng như `"openai - gpt-5-codex"` hoặc `"google - gemini-2.5-pro"`.)*
+   *(Thay `--tool` thành `claude` / `codex` / `gemini` (Antigravity) và `--model` thành đúng model bạn dùng như `"openai - gpt-5-codex"` hoặc `"google - gemini-2.5-pro"`.)*
 4. Sau đó chạy kiểm tra và đồng bộ:
    ```bash
    uv run python tools/onboard.py check-prompts

@@ -27,7 +27,7 @@ from tools.promptlog.verify_log import verify_prompts_dir  # noqa: E402
 HOOK_CONFIG_FILES: tuple[str, ...] = (
     ".claude/settings.json",
     ".codex/hooks.json",
-    ".gemini/settings.json",
+    ".agents/hooks.json",
 )
 
 DEFAULT_MODEL_BY_TOOL: dict[str, str] = {
@@ -396,18 +396,18 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         except json.JSONDecodeError:
             missing_or_bad.append(f"{cfg} (JSON hỏng)")
     if not missing_or_bad:
-        add("OK", "Hook configs (3)", ".claude/settings.json, .codex/hooks.json, .gemini/settings.json")
+        add("OK", "Hook configs (3)", ".claude/settings.json, .codex/hooks.json, .agents/hooks.json")
     else:
         add(
             "FAIL",
             "Hook configs",
             ", ".join(missing_or_bad),
-            "Khôi phục lại file hook gốc từ repo (`git checkout -- .claude .codex .gemini`)",
+            "Khôi phục lại file hook gốc từ repo (`git checkout -- .claude .codex .agents`)",
         )
 
     # 5. Coding Agent CLIs on PATH
     found_agents: list[str] = []
-    for agent_cli in ("claude", "codex", "gemini"):
+    for agent_cli in ("claude", "codex", "agy", "gemini"):
         exe = shutil.which(agent_cli)
         if not exe:
             continue
@@ -424,7 +424,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         add(
             "WARN",
             "Coding Agent CLI",
-            "Chưa phát hiện `claude`, `codex` hoặc `gemini` trên PATH",
+            "Chưa phát hiện `claude`, `codex` hoặc `agy` (Antigravity CLI) trên PATH",
             "Cài ít nhất 1 công cụ (xem Bước 0 trong README.md)",
         )
 
@@ -698,6 +698,23 @@ def cmd_sync_logs(args: argparse.Namespace) -> int:
         )
         return 1
 
+    if getattr(args, "backfill", False):
+        try:
+            bf = sync_client.backfill_logs(repo_root, creds, batch_size=args.batch_size)
+        except ValueError as exc:
+            print(f"[FAIL] {exc}", file=sys.stderr)
+            return 1
+        if bf.ok:
+            print(
+                f"[OK] Backfill {bf.synced_entries}/{bf.total_entries} dòng từ prompts/ "
+                f"(accepted={bf.accepted}, duplicates={bf.duplicates}, flagged={bf.flagged})."
+            )
+            return 0
+        print(f"[FAIL] Backfill chưa hoàn tất ({bf.synced_entries}/{bf.total_entries}).", file=sys.stderr)
+        for err in bf.errors:
+            print(f"  - {err}", file=sys.stderr)
+        return 1
+
     pending_file = sync_client.pending_sync_path(repo_root)
     if not pending_file.is_file():
         print("[OK] Không có prompt log nào đang chờ đồng bộ.")
@@ -859,6 +876,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=sync_client.MAX_BATCH_SIZE,
         help=f"Số dòng tối đa mỗi lô gửi lên server (1..{sync_client.MAX_BATCH_SIZE}, mặc định: {sync_client.MAX_BATCH_SIZE})",
+    )
+    sp.add_argument(
+        "--backfill",
+        action="store_true",
+        help="Đẩy bù toàn bộ prompts/<lab>/*.jsonl theo thứ tự file (server bỏ qua bản ghi trùng)",
     )
     sp.set_defaults(func=cmd_sync_logs)
 

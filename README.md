@@ -7,7 +7,7 @@
 
 Chào bạn! Trước khi bước vào các buổi thực hành phân tích dữ liệu bán lẻ thực tế cùng chuỗi **Z-Store** (`lab01` trở đi), chúng ta sẽ dành 15–20 phút ở buổi **Onboard (`lab00`)** này để chuẩn bị "bộ đồ nghề" trên máy tính cá nhân cho thật trơn tru:
 
-1. Cài xong **Git**, **uv** (tự quản lý Python 3.12 gọn gàng, không xung đột máy) và **1 Coding Agent** (Claude Code, Codex CLI hoặc Gemini CLI).
+1. Cài xong **Git**, **uv** (tự quản lý Python 3.12 gọn gàng, không xung đột máy) và **1 Coding Agent** (Claude Code, Codex CLI hoặc Antigravity App / Antigravity CLI `agy`).
 2. Liên kết tài khoản **GitHub ↔ MSSV** trên cổng **zClass** và gắn **API Key** vào máy an toàn (ngoài thư mục git).
 3. Kiểm chứng **đường ống ghi Nhật ký Prompt (Prompt Log)** có chữ ký chống sửa tay SHA-256 chạy thông suốt từ máy bạn lên cổng zClass — giúp buổi lab chính thức đầu tiên không bị vướng lỗi kỹ thuật.
 
@@ -17,7 +17,7 @@ Chào bạn! Trước khi bước vào các buổi thực hành phân tích dữ
 
 Bạn có thể đánh dấu từng mục khi hoàn thành:
 
-- [ ] **Bước 0:** Máy đã có `git`, `uv` (Python 3.12) và ít nhất 1 Coding Agent (`claude` / `codex` / `gemini`).
+- [ ] **Bước 0:** Máy đã có `git`, `uv` (Python 3.12) và ít nhất 1 Coding Agent (`claude` / `codex` / `agy`).
 - [ ] **Bước 1:** Đã đăng nhập `https://zclass.zorinlab.space` bằng GitHub và liên kết đúng **MSSV + Họ và tên + Lớp**.
 - [ ] **Bước 2:** Đã clone `onboard-zclass`, chạy `uv sync` và `uv run python tools/onboard.py init`.
 - [ ] **Bước 3:** Đã tạo Personal API Key trên zClass (`/student/keys`) và chạy `auth` thành công.
@@ -80,11 +80,11 @@ Học phần cho phép bạn dùng **bất kỳ công cụ nào** trong 3 Coding
 |---|---|---|---|
 | **Claude Code** | Node.js >= 18 hoặc bộ cài native | `npm install -g @anthropic-ai/claude-code` | `claude` |
 | **Codex CLI** | Node.js >= 18 | `npm install -g @openai/codex` | `codex` |
-| **Gemini CLI** | Node.js >= 18 | `npm install -g @google/gemini-cli` | `gemini` |
+| **Antigravity CLI (`agy`)** / Antigravity App | Cài theo hướng dẫn chính thức của Antigravity (App kèm lệnh `agy`) | Cài Antigravity rồi đăng nhập tài khoản Google | `agy` |
 
 Nếu máy chưa có **Node.js** (để có lệnh `npm`), tải bản **LTS** tại [https://nodejs.org](https://nodejs.org), cài xong mở lại terminal rồi chạy một trong ba lệnh ở bảng trên.
 
-Kiểm tra nhanh công cụ bạn vừa cài (ví dụ với `claude`, thay bằng `codex` hoặc `gemini` tương ứng):
+Kiểm tra nhanh công cụ bạn vừa cài (ví dụ với `claude`, thay bằng `codex` hoặc `agy` tương ứng):
 
 ```bash
 claude --version
@@ -150,7 +150,7 @@ uv run python tools/onboard.py init
 
 Lệnh `init` vừa thực hiện 4 việc:
 - Kích hoạt `git config core.hooksPath .githooks` (để mỗi lần `git commit`, Git tự kiểm tra chữ ký SHA-256 và tự gom thư mục `prompts/` vào commit).
-- Kiểm tra 3 tệp cấu hình hook của Coding Agent (`.claude/settings.json`, `.codex/hooks.json`, `.gemini/settings.json`).
+- Kiểm tra 3 tệp cấu hình hook của Coding Agent (`.claude/settings.json`, `.codex/hooks.json`, `.agents/hooks.json`).
 - Tạo file `.lab/current` mang giá trị `lab00` (đánh dấu các prompt sắp tới thuộc về buổi Onboard `lab00`).
 - Kiểm tra thư mục `prompts/`.
 
@@ -160,7 +160,7 @@ Lệnh `init` vừa thực hiện 4 việc:
 [OK] Đã kích hoạt git hooks tại `.githooks/` (tự kiểm tra và gom `prompts/` khi commit).
   [OK] Hook config `.claude/settings.json` hợp lệ.
   [OK] Hook config `.codex/hooks.json` hợp lệ.
-  [OK] Hook config `.gemini/settings.json` hợp lệ.
+  [OK] Hook config `.agents/hooks.json` hợp lệ.
 [OK] Đã đặt bài lab hiện tại `.lab/current = lab00`.
 [OK] Thư mục `prompts/` sẵn sàng (hiện có 0 bản ghi hợp lệ).
 ```
@@ -235,7 +235,7 @@ uv run python tools/onboard.py whoami
 [OK  ] Đường dẫn repo       | C:\zstore\onboard-zclass
 [OK  ] Git                  | git version 2.4x.x
 [OK  ] Git hooksPath        | .githooks
-[OK  ] Hook configs (3)     | .claude/settings.json, .codex/hooks.json, .gemini/settings.json
+[OK  ] Hook configs (3)     | .claude/settings.json, .codex/hooks.json, .agents/hooks.json
 [OK  ] Coding Agent CLI     | claude (x.y.z)
 [OK  ] zClass credentials   | https://zclass.zorinlab.space (key: zst_live_a1b2c3d...)
 [OK  ] zClass /health       | status=ok, database=up
@@ -262,7 +262,7 @@ Có 2 cách kiểm chứng (khuyến khích làm **cả hai** — chỉ mất 3 
 uv run python tools/onboard.py kickoff --lab lab00 --tool claude --accept
 ```
 
-*(Thay `--tool claude` bằng `--tool codex` hoặc `--tool gemini` tùy công cụ bạn dùng.)*
+*(Thay `--tool claude` bằng `--tool codex` hoặc `--tool gemini` (dùng cho Antigravity App / `agy`; đây chỉ là nhãn log nội bộ) tùy công cụ bạn dùng.)*
 
 Lệnh `kickoff` sẽ:
 1. Gắn `.lab/current = lab00`.
@@ -272,9 +272,9 @@ Lệnh `kickoff` sẽ:
 
 ### Cách B: Thử làm bài tập khởi động `sandbox/hello_zstore.py` bằng Coding Agent thật
 
-Đây là phần thú vị nhất để bạn kiểm chứng **hook thật** của Claude Code / Codex CLI / Gemini CLI:
+Đây là phần thú vị nhất để bạn kiểm chứng **hook thật** của Claude Code / Codex CLI / Antigravity (App hoặc `agy`):
 
-1. Đứng ngay tại thư mục gốc `onboard-zclass/`, mở Coding Agent bạn đã cài (`claude`, `codex` hoặc `gemini`).
+1. Đứng ngay tại thư mục gốc `onboard-zclass/`, mở Coding Agent bạn đã cài (`claude`, `codex` hoặc `agy`).
 2. Gửi thử lần lượt 2 prompt ngắn gọn, rõ ràng (tiếng Việt có dấu bình thường):
    - **Prompt mẫu 1:**  
      `Đọc giúp mình file sandbox/hello_zstore.py và sandbox/test_hello.py, giải thích ngắn gọn 2 hàm cần viết phải xử lý những trường hợp biên nào? Chưa sửa code vội.`
@@ -287,6 +287,16 @@ Lệnh `kickoff` sẽ:
    uv run pytest sandbox/
    ```
    *Kết quả kỳ vọng:* Tất cả test trong `sandbox/test_hello.py` đều **`PASSED`**!
+
+### Prompt khởi đầu chuẩn cho mỗi buổi lab
+
+Đầu mỗi buổi lab, mở Coding Agent tại thư mục gốc repo và dán prompt sau (đổi `labXX` cho đúng bài):
+
+```text
+Mình đang làm labXX của học phần Phân tích Dữ liệu bằng Python (Z-Store). Hãy đọc README.md và AGENTS.md của labXX, tóm tắt ngắn gọn yêu cầu đầu vào/đầu ra, rồi hỏi mình nếu có điểm chưa rõ. Chưa viết code vội; mình sẽ giao từng nhiệm vụ nhỏ sau.
+```
+
+Nhớ chạy `uv run python tools/onboard.py start labXX` trước để hook ghi log đúng bài.
 
 ### Kiểm tra file log cục bộ & đối chiếu trên web zClass
 
