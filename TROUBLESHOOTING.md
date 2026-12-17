@@ -210,7 +210,7 @@ Vì lý do bảo mật, Codex CLI chỉ chạy file hook cục bộ `.codex/hook
 - Khi đẩy log (`sync-logs`), `kickoff --accept` hoặc `submit lab00`, hệ thống báo `HTTP 403 FORBIDDEN` (ví dụ: chưa hoàn tất liên kết MSSV hoặc chưa nhận bài lab).
 
 ### Nguyên nhân
-1. Tài khoản GitHub trên zClass của bạn chưa hoàn thành bước nhập **MSSV + Họ tên** (Bước 1), hoặc MSSV chưa có trong danh sách lớp của giảng viên.
+1. Tài khoản GitHub trên zClass của bạn chưa hoàn thành bước nhập **MSSV + Họ tên** (Bước 1), hoặc hồ sơ đã bị giảng viên gỡ liên kết.
 2. Bạn gửi log / nộp bài cho một mã lab (`lab00`, `lab01`...) mà bạn chưa bấm **Nhận bài (Accept)** trên web zClass.
 
 ### Cách sửa
@@ -219,7 +219,7 @@ Vì lý do bảo mật, Codex CLI chỉ chạy file hook cục bộ `.codex/hook
    ```bash
    uv run python tools/onboard.py kickoff --lab lab00 --accept
    ```
-3. Nếu web báo `ROSTER_NOT_FOUND` (MSSV chưa có trong danh sách lớp), hãy báo ngay cho giảng viên kiểm tra lại danh sách lớp.
+3. Nếu web báo `CONFLICT` (MSSV đã được gắn với tài khoản GitHub khác) hoặc tài khoản bị gỡ liên kết, hãy báo ngay cho giảng viên kiểm tra lại.
 
 ---
 

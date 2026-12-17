@@ -99,9 +99,9 @@ claude --version
 1. Mở trình duyệt truy cập **[`https://zclass.zorinlab.space`](https://zclass.zorinlab.space)**.
 2. Bấm **Đăng nhập bằng GitHub** (dùng đúng tài khoản GitHub cá nhân bạn sẽ nộp bài suốt học kỳ).
 3. Ở màn hình liên kết hồ sơ lần đầu, nhập thật chính xác:
-   - **MSSV** (Mã số sinh viên đúng theo danh sách lớp của giảng viên),
-   - **Họ và tên** (tiếng Việt có dấu đầy đủ, ví dụ: `Nguyễn Văn An`),
-   - **Lớp / Nhóm lớp** (nếu hệ thống chưa điền sẵn từ danh sách lớp).
+   - **MSSV** (chuỗi chỉ gồm các chữ số, ví dụ: `231124029217`),
+   - **Họ và tên** (bạn tự nhập tiếng Việt có dấu đầy đủ, ví dụ: `Nguyễn Văn An`),
+   - **Lớp học phần / Lớp sinh hoạt** (chọn từ gợi ý hoặc nhập tay, có thể để trống nếu chưa rõ).
 4. Kiểm tra lại chính tả thật kỹ trước khi bấm xác nhận — vì **MSSV chỉ liên kết duy nhất 1 lần** để chống mạo danh. Nếu chẳng may gõ nhầm, hãy báo giảng viên hỗ trợ.
 
 ---
