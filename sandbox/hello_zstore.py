@@ -26,8 +26,11 @@ def format_student_badge(mssv: str, full_name: str) -> str:
         >>> format_student_badge(" 221121514201 ", " Nguyễn   Văn An ")
         '[221121514201] Nguyễn Văn An — Z-Store Data Team'
     """
-    # TODO: Hoàn thiện hàm này (có thể nhờ Coding Agent viết từng bước rồi tự chạy pytest kiểm tra)
-    raise NotImplementedError("TODO: Hãy hoàn thiện hàm format_student_badge(mssv, full_name).")
+    mssv = mssv.strip()
+    full_name = " ".join(full_name.split())
+    if not mssv or not full_name:
+        raise ValueError("MSSV và họ tên không được để trống.")
+    return f"[{mssv}] {full_name} — Z-Store Data Team"
 
 
 def extract_last_digit_seed(mssv: str) -> int:
@@ -48,5 +51,7 @@ def extract_last_digit_seed(mssv: str) -> int:
         >>> extract_last_digit_seed(" SV-2026-004 ")
         4
     """
-    # TODO: Hoàn thiện hàm này rồi chạy `uv run pytest sandbox/` để kiểm chứng
-    raise NotImplementedError("TODO: Hãy hoàn thiện hàm extract_last_digit_seed(mssv).")
+    for char in reversed(mssv.strip()):
+        if "0" <= char <= "9":
+            return int(char)
+    raise ValueError("MSSV phải chứa ít nhất một chữ số từ 0 đến 9.")
